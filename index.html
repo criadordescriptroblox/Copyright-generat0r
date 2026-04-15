@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerador de Copyright</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      padding: 20px;
+      text-align: center;
+    }
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+      background: white;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+    input, button {
+      padding: 10px;
+      margin: 10px;
+      font-size: 16px;
+    }
+    #preview {
+      margin: 20px auto;
+      max-width: 100%;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto;
+    }
+    .result {
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Gerador de Copyright</h1>
+    <p>Faça upload de um vídeo (MP4), imagem (JPG/PNG) ou PDF</p>
+
+    <input type="file" id="fileInput" accept="image/*,video/mp4,.pdf" required>
+    <br><br>
+
+    <label for="author">Nome do Autor:</label>
+    <input type="text" id="author" placeholder="Ex: João Silva" required>
+
+    <br><br>
+    <button onclick="processFile()">Gerar Copyright</button>
+
+    <div id="preview"></div>
+    <div class="result" id="result"></div>
+  </div>
+
+  <script>
+    async function processFile() {
+      const fileInput = document.getElementById('fileInput');
+      const author = document.getElementById('author').value.trim();
+      const preview = document.getElementById('preview');
+      const resultDiv = document.getElementById('result');
+
+      if (!fileInput.files.length || !author) {
+        alert("Por favor, selecione um arquivo e digite o nome do autor.");
+        return;
+      }
+
+      const file = fileInput.files[0];
+      const fileType = file.type;
+      const watermarkText = `Copyright © ${author} - All Rights Reserved`;
+
+      preview.innerHTML = '';
+      resultDiv.innerHTML = '';
+
+      // === IMAGENS (JPG / PNG) ===
+      if (fileType.startsWith('image/')) {
+        const img = new Image();
+        img.src = URL.createObjectURL(file);
+        
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          
+          ctx.drawImage(img, 0, 0);
+          
+          // Configuração do texto (semi-transparente, grande)
+          ctx.font = `bold ${Math.floor(canvas.height / 20)}px Arial`;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+          ctx.lineWidth = 4;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          
+          // Desenha o texto no centro
+          ctx.strokeText(watermarkText, canvas.width / 2, canvas.height / 2);
+          ctx.fillText(watermarkText, canvas.width / 2, canvas.height / 2);
+          
+          // Preview
+          preview.appendChild(canvas);
+          
+          // Botão de download
+          const link = document.createElement('a');
+          link.download = `copyright_${file.name}`;
+          link.href = canvas.toDataURL('image/jpeg', 0.95);
+          link.textContent = '↓ Baixar Imagem com Copyright';
+          link.style.display = 'block';
+          link.style.margin = '15px auto';
+          resultDiv.appendChild(link);
+        };
+      }
+      
+      // === VÍDEO (MP4) ===
+      else if (fileType === 'video/mp4') {
+        const video = document.createElement('video');
+        video.src = URL.createObjectURL(file);
+        video.controls = true;
+        video.width = 600;
+        
+        preview.appendChild(video);
+        
+        const note = document.createElement('p');
+        note.innerHTML = `<strong>Nota:</strong> No navegador é difícil gerar um novo vídeo com marca d'água embutida sem bibliotecas pesadas.<br>
+                          O vídeo acima é apenas para preview. A marca d'água aparece sobreposta durante a reprodução.`;
+        resultDiv.appendChild(note);
+        
+        // Para demonstração, cria um overlay simples (não embutido no arquivo)
+        const overlay = document.createElement('div');
+        overlay.style.position = 'relative';
+        overlay.style.display = 'inline-block';
+        overlay.style.marginTop = '15px';
+        
+        overlay.innerHTML = `
+          <div style="position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+                      color:white; font-size:18px; background:rgba(0,0,0,0.6); padding:8px 20px; border-radius:5px;
+                      pointer-events:none;">
+            ${watermarkText}
+          </div>
+        `;
+        overlay.appendChild(video.cloneNode(true));
+        resultDiv.appendChild(overlay);
+        
+        const downloadNote = document.createElement('p');
+        downloadNote.textContent = "Para gerar o vídeo com marca d'água embutida, recomendo usar ferramentas como FFmpeg ou CapCut.";
+        resultDiv.appendChild(downloadNote);
+      }
+      
+      // === PDF ===
+      else if (fileType === 'application/pdf') {
+        const note = document.createElement('p');
+        note.innerHTML = `Arquivo PDF carregado: <strong>${file.name}</strong><br>
+                          Adicionar marca d'água em PDF diretamente no navegador é limitado.<br>
+                          A marca "${watermarkText}" seria aplicada em todas as páginas.`;
+        
+        preview.innerHTML = `<iframe src="${URL.createObjectURL(file)}" width="600" height="500" style="border:1px solid #ccc;"></iframe>`;
+        resultDiv.appendChild(note);
+        
+        const alertMsg = document.createElement('p');
+        alertMsg.style.color = 'red';
+        alertMsg.textContent = "Para PDF completo com watermark embutido, use bibliotecas como pdf-lib (mais avançado) ou ferramentas online/offline como Adobe Acrobat ou SmallPDF.";
+        resultDiv.appendChild(alertMsg);
+      }
+      
+      else {
+        alert("Formato de arquivo não suportado. Use apenas JPG, PNG, MP4 ou PDF.");
+      }
+    }
+  </script>
+</body>
+</html>
